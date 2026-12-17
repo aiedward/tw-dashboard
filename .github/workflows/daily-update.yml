@@ -1,0 +1,63 @@
+name: 每日資料更新
+
+on:
+  schedule:
+    # 週一到週五 台灣時間 21:40（UTC 13:40），融資券資料約 21:00 公布
+    - cron: "40 13 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "股票池：all = 自選股 + 市值前 N 檔；watchlist = 只算自選股"
+        type: choice
+        options: [all, watchlist]
+        default: all
+      use_ai:
+        description: "消息面用 Claude 摘要"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # 推 gh-pages 分支
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # parquet 快取與新聞 AI 快取：沿用上一次執行的結果，不必每天回補 2 年 K 線
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: tw-cache-${{ github.run_id }}
+          restore-keys: tw-cache-
+
+      - name: 執行每日更新並發佈到 gh-pages
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: ${{ inputs.mode || 'all' }}
+          USE_AI: ${{ github.event_name == 'schedule' || inputs.use_ai }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.stdout.reconfigure(encoding="utf-8")
+          from backend.run_daily import main
+          from backend.publish import publish
+          r = main(mode=os.environ["MODE"], use_ai=os.environ["USE_AI"] == "true")
+          print("已發佈：", publish(os.environ["REPO"], f"data {r['latest']}"))
+          PY
