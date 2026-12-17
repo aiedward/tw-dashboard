@@ -100,3 +100,38 @@ def test_portfolio_and_light():
 def test_clean_json():
     o = _clean({"a": np.float64("nan"), "b": np.int64(3), "c": [np.bool_(True), 1.23456789]})
     assert json.loads(json.dumps(o)) == {"a": None, "b": 3, "c": [True, 1.2346]}
+
+
+def test_newer_close_uses_mi_index_when_openapi_lags(monkeypatch):
+    from datetime import datetime
+    from backend import data
+
+    last = pd.DataFrame({"date": ["2026-12-16"] * 2, "code": ["2330", "2317"],
+                         "close": [100.0, 50.0], "change": [1.0, -1.0]})
+    calls = []
+
+    def fake_daily(d):
+        calls.append(d)
+        if d != "20261217":
+            return None
+        return {"prices": pd.DataFrame({"date": ["2026-12-17"] * 2, "code": ["2330", "2317"],
+                                        "open": [101.0, 49.0], "high": [103.0, 50.0], "low": [100.0, 48.0],
+                                        "close": [102.0, 49.0], "volume": [1.0, 1.0], "value": [1.0, 1.0]}),
+                "taiex": 1.0, "breadth": {}}
+
+    monkeypatch.setattr(data.tw, "daily_by_date", fake_daily)
+    # 12/18 凌晨 2:37 執行：15:00 前，從 12/17 開始找
+    out = data.newer_close(last, log=lambda *_: None, now=datetime(2026, 12, 18, 2, 37))
+    assert out["date"].max() == "2026-12-17"
+    assert calls == ["20261217"]
+    assert out.set_index("code")["change"].to_dict() == {"2330": 2.0, "2317": -1.0}
+
+    # 當天晚上 21:40 執行：從當天找
+    calls.clear()
+    out = data.newer_close(last, log=lambda *_: None, now=datetime(2026, 12, 17, 21, 40))
+    assert out["date"].max() == "2026-12-17" and calls == ["20261217"]
+
+    # 證交所還沒有新資料 → 沿用原本的 last
+    monkeypatch.setattr(data.tw, "daily_by_date", lambda d: None)
+    out = data.newer_close(last, log=lambda *_: None, now=datetime(2026, 12, 17, 21, 40))
+    assert out is last

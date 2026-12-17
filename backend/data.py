@@ -8,7 +8,8 @@
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -19,6 +20,30 @@ from . import store
 
 def _d8(iso: str) -> str:
     return iso.replace("-", "")
+
+
+def newer_close(last: pd.DataFrame, log=print, now: datetime | None = None) -> pd.DataFrame:
+    """OpenAPI 的 STOCK_DAY_ALL 要到隔天才換日；收盤後改用 MI_INDEX 補上更新的交易日。
+
+    從台灣時間今天（15:00 前算昨天）往回找，最多 5 天，找到比 STOCK_DAY_ALL 新、
+    而且證交所有資料的日子就用它；找不到就沿用原本的 last。
+    """
+    latest = last["date"].max()
+    now = now or datetime.now(ZoneInfo("Asia/Taipei"))
+    d = now.date() if now.hour >= 15 else now.date() - timedelta(days=1)
+    for _ in range(5):
+        if d.isoformat() <= latest:
+            break
+        if d.weekday() < 5:
+            r = tw.daily_by_date(d.strftime("%Y%m%d"))
+            if r and r["prices"] is not None and not r["prices"].empty:
+                prev = last[["code", "close"]].rename(columns={"close": "_prev"})
+                px = r["prices"].merge(prev, on="code", how="left")
+                px["change"] = px["close"] - px["_prev"]
+                log(f"  OpenAPI 收盤停在 {latest}，改用 MI_INDEX 取得 {d.isoformat()}")
+                return px.drop(columns="_prev")
+        d -= timedelta(days=1)
+    return last
 
 
 def build_universe(info: pd.DataFrame, last: pd.DataFrame, cfg: dict, mode: str) -> pd.DataFrame:
@@ -126,7 +151,7 @@ def update_market(trade_start: str, log=print) -> dict:
 def update_all(cfg: dict, mode: str = "all", log=print) -> dict:
     log("① 公司基本資料 / 最新收盤…")
     info = tw.company_info()
-    last = tw.latest_day_all()
+    last = newer_close(tw.latest_day_all(), log)
     latest = last["date"].max()
     uni = build_universe(info, last, cfg, mode)
     codes = uni["code"].tolist()
