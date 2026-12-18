@@ -58,7 +58,8 @@ def build_universe(info: pd.DataFrame, last: pd.DataFrame, cfg: dict, mode: str)
     sel = df[(df["mcap_rank"] <= n) | df["code"].isin(wl)].copy()
     sel["tags"] = sel.apply(lambda r: [t for t, ok in [
         ("自選", r.code in wl), ("市值前50", r.mcap_rank <= 50),
-        ("中型100", 50 < r.mcap_rank <= 150)] if ok], axis=1)
+        ("中型100", 50 < r.mcap_rank <= 150),
+        ("市值151-300", 150 < r.mcap_rank <= 300)] if ok], axis=1)
     missing = wl - set(sel["code"])
     if missing:
         print(f"⚠ 自選股不在上市普通股清單（可能是上櫃或代號錯誤），略過：{sorted(missing)}")

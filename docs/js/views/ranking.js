@@ -25,7 +25,7 @@ export default async function ranking(el, preset) {
       <input class="input" id="q" placeholder="搜尋代號／名稱" value="${esc(st.q)}" style="width:160px">
       <select class="input" id="ind"><option value="">全部產業</option>${inds.map((i) => `<option ${i === st.ind ? "selected" : ""}>${esc(i)}</option>`).join("")}</select>
       <div class="chips" id="sigs">${["", "關注買點", "多頭續抱", "警示", "處置"].map((s) => `<span class="chip ${s === st.sig ? "on" : ""}" data-s="${s}">${s || "全部訊號"}</span>`).join("")}</div>
-      <div class="chips" id="tags">${["", "自選", "市值前50", "中型100", "★"].map((s) => `<span class="chip ${s === st.tag ? "on" : ""}" data-t="${s}">${s || "全部"}</span>`).join("")}</div>
+      <div class="chips" id="tags">${["", "自選", "市值前50", "中型100", "市值151-300", "★"].map((s) => `<span class="chip ${s === st.tag ? "on" : ""}" data-t="${s}">${s || "全部"}</span>`).join("")}</div>
       <span class="muted small" id="cnt" style="margin-left:auto"></span>
     </div>
     <div class="tablewrap"><table><thead><tr>${COLS.map(([k, t, a, x]) => `<th class="${a || ""} ${x || ""}" data-k="${k}">${t}</th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div>

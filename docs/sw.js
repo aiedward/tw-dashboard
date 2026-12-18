@@ -1,5 +1,5 @@
 // Service worker：App 外殼快取優先、data/*.json 網路優先（離線時用最後一次資料）
-const VER = "twdash-v1";
+const VER = "twdash-v2";
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/util.js", "js/data.js",
   "js/views/overview.js", "js/views/ranking.js", "js/views/stock.js", "js/views/portfolio.js", "js/views/settings.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
