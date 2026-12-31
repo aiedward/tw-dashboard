@@ -83,4 +83,6 @@ const COMMITS = [
 const SITE = "https://aiedward.github.io/tw-dashboard/";
 const VSITE = "https://tw-dashboard-topaz.vercel.app/";
 const REPO = "https://github.com/aiedward/tw-dashboard";
-module.exports = { SCHEDULE, PROMPTS, CHAIN, RUNS, HIST, SIGNALS, TOP, LINES, COMMITS, SITE, VSITE, REPO };
+// 互動式完整提示詞：文字只存在 ../互動式完整提示詞.md 的方塊內
+const FULL = require("fs").readFileSync(require("path").join(__dirname, "..", "互動式完整提示詞.md"), "utf8").replace(/\r/g, "").match(/```text\n([\s\S]+?)\n```/)[1];
+module.exports = { FULL, SCHEDULE, PROMPTS, CHAIN, RUNS, HIST, SIGNALS, TOP, LINES, COMMITS, SITE, VSITE, REPO };
