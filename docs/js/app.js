@@ -1,4 +1,4 @@
-import { $, h, esc, store } from "./util.js";
+import { $, h, esc, store, missedDays, todayTW } from "./util.js";
 import * as D from "./data.js";
 import overview from "./views/overview.js";
 import ranking from "./views/ranking.js";
@@ -54,6 +54,18 @@ function pill() {
   $("#foot").innerHTML = `資料日 ${esc(m?.date)}<br>更新 ${esc(m?.updated)}<br>股票池 ${m?.count} 檔<br><span class="small">僅供研究參考，非投資建議</span>`;
 }
 
+// 異常警告：過期由瀏覽器判斷（排程整個停掉時，後端不會再寫出警告），其餘讀 meta.json
+function alerts() {
+  const m = D.S().meta, today = todayTW(), off = m?.holidays || [];
+  const list = (m?.alerts || []).filter((a) => a.code !== "stale");
+  const n = m?.date ? missedDays(m.date, today, off) : 0;
+  if (n > (m?.stale_days ?? 3)) {
+    const known = off.some((d) => d.startsWith(today.slice(0, 4)));
+    list.unshift({ level: "error", title: "資料已過期", message: `資料日 ${m.date}，已有 ${n} 個交易日未更新，請勿當成今日行情。${known ? "" : "連假期間屬正常。"}` });
+  }
+  $("#alerts").innerHTML = list.map((a) => `<div class="alert ${["error", "warning"].includes(a.level) ? a.level : "info"}"><b>${esc(a.title)}</b>　${esc(a.message)}</div>`).join("");
+}
+
 $("#themebtn").onclick = () => {
   const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = cur;
@@ -70,6 +82,8 @@ $("#themebtn").onclick = () => {
     return;
   }
   pill();
+  alerts();
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && alerts());
   D.onChange((w) => (w === "live" || w === "quotes") && pill());
   window.addEventListener("hashchange", route);
   await route();

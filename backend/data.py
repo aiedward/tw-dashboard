@@ -181,8 +181,14 @@ def update_all(cfg: dict, mode: str = "all", log=print) -> dict:
     fund = tw.revenue().merge(tw.eps(), on="code", how="outer").merge(tw.valuation(), on="code", how="outer")
     events = {"material": tw.material_news(), "disposition": tw.disposition(), "attention": tw.attention()}
 
+    try:
+        off = tw.holidays()
+    except Exception as e:
+        log(f"  休市日期表取得失敗，資料過期判斷只扣除週末：{e}")
+        off = []
+
     # 全市場漲跌家數（以最新日全部普通股計）
     common = last[last["code"].str.fullmatch(r"\d{4}")]
     return {"info": info, "universe": uni, "prices": px.sort_values(["code", "date"]),
             "chips": chips, "qfiis": qf, "fund": fund, "events": events, "market": mkt,
-            "latest": latest, "trade_dates": trade_dates, "last_all": common}
+            "holidays": off, "latest": latest, "trade_dates": trade_dates, "last_all": common}

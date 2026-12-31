@@ -38,7 +38,8 @@ jobs:
       - run: pip install -r requirements.txt
 
       # parquet 快取與新聞 AI 快取：沿用上一次執行的結果，不必每天回補 2 年 K 線
-      - uses: actions/cache@v4
+      # 還原與儲存分開：最後的檢查若標示失敗，快取仍已存檔
+      - uses: actions/cache/restore@v4
         with:
           path: cache
           key: tw-cache-${{ github.run_id }}
@@ -61,3 +62,12 @@ jobs:
           r = main(mode=os.environ["MODE"], use_ai=os.environ["USE_AI"] == "true")
           print("已發佈：", publish(os.environ["REPO"], f"data {r['latest']}"))
           PY
+
+      - uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: tw-cache-${{ github.run_id }}
+
+      # 網站已發佈並顯示警告；資料過期或檔數不足時，這一步讓工作標示失敗
+      - name: 檢查資料是否完整
+        run: python -m backend.health

@@ -16,7 +16,20 @@ def _ok(j) -> bool:
     return isinstance(j, dict) and j.get("stat") == "OK"
 
 
+def _date8(s) -> str | None:
+    """'20261201' → '2026-12-01'；格式不符回傳 None。"""
+    s = str(s or "").strip()
+    return f"{s[:4]}-{s[4:6]}-{s[6:]}" if re.fullmatch(r"(19|20)\d{6}", s) else None
+
+
 # ---------- 基本資料 ----------
+def holidays() -> list[str]:
+    """證交所今年的休市日。名稱含「開始交易」「最後交易」的項目當天仍有交易，要排除。"""
+    rows = get(f"{OAPI}/holidaySchedule/holidaySchedule")
+    return sorted({roc_to_iso(r["Date"]) for r in rows
+                   if not re.search("開始交易|最後交易", f"{r.get('Name', '')}{r.get('Description', '')}")})
+
+
 def company_info() -> pd.DataFrame:
     """上市公司：代號、簡稱、產業、發行股數。"""
     rows = get(f"{OAPI}/opendata/t187ap03_L")
@@ -29,6 +42,7 @@ def company_info() -> pd.DataFrame:
             "name": r.get("公司簡稱", "").strip(),
             "industry": INDUSTRY.get(ind, ind or "其他"),
             "shares": num(r.get("已發行普通股數或TDR原股發行股數")),
+            "listed": _date8(r.get("上市日期")),
         })
     return pd.DataFrame(out)
 

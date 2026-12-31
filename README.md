@@ -6,6 +6,7 @@
 - **大盤風險燈號**：指數趨勢、外資期貨未平倉、VIX、匯率、市場寬度
 - **互動 K 線**：均線、布林通道、成交量，副圖可切換法人、MACD、KD、RSI、融資券；圖上標出停損停利線
 - **持股管理**：損益、停損停利警示、產業曝險、組合 VaR 和 Beta、建議部位
+- **異常警告**：AI 評分失效、資料過期、股票檔數不足時，每一頁上方都會顯示警告
 - **盤中即時模式**：網站每 10 秒更新報價，來源是執行中的 Colab，或 Vercel 上常駐的 `/api/quotes`
 
 > 僅供研究參考，不構成投資建議。
@@ -83,9 +84,18 @@ AI 費用：使用 `claude-haiku-5-5`，原先以 150 檔估計每天約 0.05 �
 |---|---|
 | 當晚就要更新 | 21:30 後到 Actions → 每日資料更新 → Run workflow，或在 Colab「全部執行」 |
 | 盤中即時報價 | 用 Vercel 網址開啟，或在 Colab 執行第 ①、⑤ 格 |
-| 確認 AI 正常 | 看 Actions 執行紀錄的新聞評分引擎與錯誤訊息。金鑰失效時會改用關鍵字評分，工作仍顯示成功 |
+| 確認資料正常 | 看網站上方有沒有警告，處理方式見下表 |
 
 資料公布時間：收盤價 14:30、三大法人約 15:00、融資券約 21:00。15:00 後執行也可以，只是融資券會是前一天的資料。
+
+### 異常警告
+| 網站顯示 | 意思 | Actions 結果 | 處理方式 |
+|---|---|---|---|
+| 今日消息面未使用 AI（黃色） | 改用關鍵字評分，並註明原因 | 成功，附警告 | 依原因更換 `ANTHROPIC_API_KEY`，或到 Plans & Billing 儲值，再手動執行一次 |
+| 資料已過期（紅色） | 超過 3 個交易日沒有新資料 | 執行後仍過期才失敗 | 看 Actions 是否停止排程或執行失敗 |
+| 股票檔數不足（紅色） | 實際評分檔數少於 `universe.yaml` 的設定 | 失敗，但網站仍會更新 | 依缺少的代號檢查：代號錯誤、上櫃股、當天停止交易，或 K 線回補失敗 |
+
+過期與否由瀏覽器依今天的日期判斷，排程整個停掉時也會顯示。交易日會扣除週末與證交所公布的休市日；抓不到休市表時只扣週末，連假可能誤報。新上市、K 線不足 30 根的股票不算缺漏。
 
 ## 調整股票池
 `config/universe.yaml` 是股票池的唯一設定，Actions、Colab 和本機都讀這個檔案。修改後推送到 `main`，下次執行就會生效。
@@ -129,7 +139,7 @@ python tools/build_notebook.py                  # 重新產生筆記本
 ## 檔案結構
 ```
 backend/   config, net, store, fetch_twse, fetch_finmind, fetch_news, indicators,
-           scoring, risk, export, publish, live_server, run_daily
+           scoring, risk, health, export, publish, live_server, run_daily
 config/    universe.yaml（自選股、股票池）, weights.json, holdings.json
 .github/   workflows/（每日自動更新）
 api/       Vercel 即時報價 API（quotes.mjs, health.mjs）

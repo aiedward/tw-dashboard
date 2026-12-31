@@ -45,7 +45,7 @@ def _series(df: pd.DataFrame, cols: list[str], n: int) -> dict:
 
 
 def export_all(d: dict, frames: dict, S: pd.DataFrame, news: dict, mlight: dict,
-               port: dict, weights: dict, holdings: dict) -> None:
+               port: dict, weights: dict, holdings: dict, health: dict | None = None) -> None:
     uni = d["universe"].set_index("code")
     fac = S.attrs["factors"]
     T, C, F, R = fac["tech"], fac["chip"], fac["fund"], fac["risk"]
@@ -130,6 +130,7 @@ def export_all(d: dict, frames: dict, S: pd.DataFrame, news: dict, mlight: dict,
     write("portfolio.json", port)
     write("holdings.json", holdings)
     write("meta.json", {"updated": now, "date": d["latest"], "count": len(S), "weights": weights,
-                        "version": 1, "dims": {"tech": "技術", "chip": "籌碼", "fund": "基本", "news": "消息", "risk": "風險"}})
+                        "version": 1, "dims": {"tech": "技術", "chip": "籌碼", "fund": "基本", "news": "消息", "risk": "風險"},
+                        **(health or {})})
     if not (OUT_DIR / "live.json").exists():
         write("live.json", {"url": None, "started": None})
