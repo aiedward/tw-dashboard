@@ -26,11 +26,17 @@ INDUSTRY = {
 }
 
 
-def load_universe_cfg() -> dict:
+def load_universe_cfg(watchlist: list[str] | None = None, top_n: int | None = None) -> dict:
+    """股票池設定以 config/universe.yaml 為唯一來源；參數只覆蓋這一次執行，不寫回檔案。"""
     with open(CONFIG_DIR / "universe.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    if watchlist:
+        cfg["watchlist"] = watchlist
     cfg["watchlist"] = [str(c).strip() for c in cfg.get("watchlist", []) if str(c).strip()]
-    cfg.setdefault("top_n_by_mcap", 150)
+    if top_n is not None:
+        cfg["top_n_by_mcap"] = top_n
+    if "top_n_by_mcap" not in cfg:
+        raise ValueError("config/universe.yaml 缺少 top_n_by_mcap")
     cfg.setdefault("history_years", 2)
     cfg.setdefault("chip_days", 60)
     return cfg
