@@ -14,9 +14,10 @@ from .config import load_json, load_universe_cfg
 from .export import export_all
 
 
-def main(mode: str = "all", use_ai: bool = True, log=print) -> dict:
+def main(mode: str = "all", use_ai: bool = True, log=print,
+         watchlist: list[str] | None = None, top_n: int | None = None) -> dict:
     t0 = time.time()
-    cfg = load_universe_cfg()
+    cfg = load_universe_cfg(watchlist, top_n)
     weights = load_json("weights.json", {"tech": 30, "chip": 30, "fund": 20, "news": 10, "risk": 10})
     holdings = load_json("holdings.json", {"capital": 1_000_000, "positions": []})
 

@@ -19,12 +19,12 @@ cells = [
 md("""
 # 📊 台股即時互動儀表操盤系統（tw-dashboard）
 
-**每日流程：** 盤後（建議 21:30 後，融資券資料已公布）開啟本筆記本 → 「執行階段 › 全部執行」→ 約 3–8 分鐘後網站自動更新。
+**每日流程：** 盤後（建議 21:30 後，融資券資料已公布）開啟本筆記本 → 「執行階段 › 全部執行」→ 約 4–7 分鐘後網站自動更新。
 
 | 格 | 功能 |
 |---|---|
 | ① | 掛載 Google 雲端硬碟、下載／更新程式碼 |
-| ② | 參數設定（自選股、AI、持股） |
+| ② | 本次執行參數（股票池、AI、持股） |
 | ③ | 執行每日更新（抓資料 → 五面向評分 → 輸出 JSON） |
 | ④ | 發佈到 GitHub Pages 網站 |
 | ⑤ | （選用）盤中即時模式：Colab 開著時網站每 10 秒更新報價 |
@@ -70,36 +70,37 @@ print("✅ 環境就緒：", DRIVE_DIR)
 '''),
 code(r'''
 #@title ② 參數設定 { display-mode: "form" }
+#@markdown 自選股與前 N 檔**留空 = 使用 `config/universe.yaml`**；填了只影響這一次執行，不會改設定檔。要長期修改，請到 GitHub 編輯該檔案。
+
 #@markdown **自選股**（逗號分隔，上市普通股）
-WATCHLIST = "2330,2317,2454,2382,3231,2603,2881,1519,2308,3017"  #@param {type:"string"}
+WATCHLIST = ""  #@param {type:"string"}
 #@markdown **股票池**：all = 自選股 + 市值前 N 檔（前50≈0050、51~150≈中型100）；watchlist = 只算自選股（最快）
 MODE = "all"  #@param ["all", "watchlist"]
-TOP_N = 150  #@param {type:"integer"}
+TOP_N = ""  #@param {type:"string"}
 #@markdown **功能開關**
 USE_AI = True  #@param {type:"boolean"}
 PUBLISH = True  #@param {type:"boolean"}
 #@markdown **持股**（選填）：網站「持股管理 → 匯出 JSON」貼上，空白 = 沿用上次
 HOLDINGS_JSON = ""  #@param {type:"string"}
 
-import json, yaml
-cfg_path = "config/universe.yaml"
-cfg = yaml.safe_load(open(cfg_path, encoding="utf-8"))
-cfg["watchlist"] = [c.strip() for c in WATCHLIST.split(",") if c.strip()]
-cfg["top_n_by_mcap"] = int(TOP_N)
-yaml.safe_dump(cfg, open(cfg_path, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
+import json
+from backend.config import load_universe_cfg
+watchlist = [c.strip() for c in WATCHLIST.split(",") if c.strip()] or None
+top_n = int(TOP_N) if TOP_N.strip() else None
+cfg = load_universe_cfg(watchlist, top_n)
 if HOLDINGS_JSON.strip():
     h = json.loads(HOLDINGS_JSON)
     assert isinstance(h.get("positions"), list), "持股 JSON 需含 positions 陣列"
     json.dump(h, open("config/holdings.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(f"已更新持股 {len(h['positions'])} 筆")
-print("自選股：", cfg["watchlist"], "｜模式：", MODE, "｜前 N：", TOP_N)
+print("自選股：", cfg["watchlist"], "｜模式：", MODE, "｜前 N：", cfg["top_n_by_mcap"])
 '''),
 code(r'''
 #@title ③ 執行每日更新 { display-mode: "form" }
 import importlib, backend.run_daily as rd
 for m in list(sys.modules):
     if m.startswith("backend."): importlib.reload(sys.modules[m])
-result = rd.main(mode=MODE, use_ai=USE_AI)
+result = rd.main(mode=MODE, use_ai=USE_AI, watchlist=watchlist, top_n=top_n)
 
 S = result["scores"]
 from IPython.display import display
