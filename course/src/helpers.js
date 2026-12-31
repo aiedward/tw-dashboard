@@ -39,7 +39,7 @@ const prompt = (id) => {
   const [t, mode, text] = PROMPTS[id];
   return [box([label(`提示詞 ${id}　${t}（${mode}）`, "1F4E79"), ...text.split("\n").filter(Boolean).map((l) => P(l, { p: { spacing: { line: 320, after: 40 } } }))], { fill: "EAF2FA", bar: "2E75B6" }), gap(180)];
 };
-const rawPrompt = (t, text) => [box([label(t, "1F4E79"), P(text, { p: { spacing: { line: 320, after: 40 } } })], { fill: "EAF2FA", bar: "2E75B6" }), gap(180)];
+const rawPrompt = (t, text) => [box([label(t, "1F4E79"), ...text.split("\n").filter(Boolean).map((l) => P(/^#/.test(l) ? `**${l}**` : l, { p: { keepNext: /^#/.test(l), spacing: { line: 320, before: /^#/.test(l) ? 120 : 0, after: 40 } } }))], { fill: "EAF2FA", bar: "2E75B6" }), gap(180)];
 const note = (t, text) => [box([label(t, "8A5A00"), P(text, { p: { spacing: { line: 320, after: 0 } } })], { fill: "FFF6E0", bar: "E0A100" }), gap(180)];
 const step = (n, t) => new Paragraph({ spacing: { line: 360, after: 120 }, indent: { left: 960, hanging: 960 }, children: [new TextRun({ text: `步驟 ${n}　`, bold: true, font: HEAD, color: "2E75B6" }), ...runs(t)] });
 
