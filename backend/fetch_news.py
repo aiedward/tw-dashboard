@@ -116,8 +116,11 @@ def _claude(client, code: str, name: str, items: list[dict]) -> dict:
     return d
 
 
-def collect(universe, material, use_ai: bool = True, log=print) -> dict[str, dict]:
-    """回傳 {code: {score, summary, items:[{title, link, source, time, kind, sentiment, summary}]}}。"""
+def collect(universe, material, use_ai: bool = True, log=print, status: dict | None = None) -> dict[str, dict]:
+    """回傳 {code: {score, summary, items:[{title, link, source, time, kind, sentiment, summary}]}}。
+
+    status 若有給，會填入 {requested, ai, lexicon, reason}，供 health 判斷是否改用了備援。
+    """
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     key = get_secret("ANTHROPIC_API_KEY") if use_ai else None
     client = None
@@ -139,9 +142,11 @@ def collect(universe, material, use_ai: bool = True, log=print) -> dict[str, dic
         raw[code] = (mat.get(code, []) + google_news(f'"{name}" {code}'))[:10]
 
     stats = {"cached": 0, "ai": 0, "lexicon": 0, "empty": 0, "fail": 0}
+    reason = None if client or not use_ai else "no_key"
     stop_ai = threading.Event()  # 遇到額度不足／金鑰錯誤就不再呼叫
 
     def work(code_name):
+        nonlocal reason
         code, name = code_name
         items = raw[code]
         if not items:
@@ -161,10 +166,12 @@ def collect(universe, material, use_ai: bool = True, log=print) -> dict[str, dic
                 stats["fail"] += 1
                 msg = str(getattr(e, "message", e))
                 if any(k in msg for k in ("credit balance", "billing", "authentication", "invalid x-api-key")):
+                    reason = "billing" if "credit balance" in msg or "billing" in msg else "auth"
                     if not stop_ai.is_set():
                         stop_ai.set()
                         log(f"    ⛔ Claude API 帳戶問題，本次其餘股票改用關鍵字評分：{msg[:160]}")
                     return code, _lexicon(items)
+                reason = reason or "other"
                 if stats["fail"] <= 3:  # 只印前 3 筆完整原因，避免洗版
                     log(f"    {code} AI 失敗改用關鍵字：{type(e).__name__}: {getattr(e, 'message', e)}")
                 return code, _lexicon(items)  # 不寫入快取，下次會重試 AI
@@ -179,6 +186,10 @@ def collect(universe, material, use_ai: bool = True, log=print) -> dict[str, dic
     with ThreadPoolExecutor(max_workers=6) as ex:
         results = dict(ex.map(work, rows))
     log(f"  新聞完成 {time.time() - t:.0f}s：AI {stats['ai']}、快取 {stats['cached']}、AI 失敗 {stats['fail']}、關鍵字 {stats['lexicon']}、無新聞 {stats['empty']}")
+
+    if status is not None:
+        engines = [r.get("engine") for r in results.values()]
+        status.update(requested=use_ai, ai=engines.count(MODEL), lexicon=engines.count("lexicon"), reason=reason)
 
     # 只保留最近用到的快取，避免無限成長
     keep = {r.get("hash") for r in results.values() if r.get("hash")}

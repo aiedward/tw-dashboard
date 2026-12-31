@@ -43,6 +43,18 @@ export function sigClass(s) {
   return { "關注買點": "buy", "多頭續抱": "hold", "警示": "warn", "處置": "bad" }[s] || "";
 }
 
+// 資料日之後、今天之前，已經過了幾個交易日（與 backend/health.py 的 missed_trading_days 同一套規則）
+export const todayTW = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+export function missedDays(dataDate, today, holidays = []) {
+  const off = new Set(holidays), day = 86400e3;
+  let n = 0;
+  for (let t = Date.parse(dataDate) + day; t < Date.parse(today); t += day) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 && !off.has(d.toISOString().slice(0, 10))) n++;
+  }
+  return n;
+}
+
 export function toast(msg, ms = 2400) {
   const t = h(`<div class="toast">${esc(msg)}</div>`);
   document.body.append(t);

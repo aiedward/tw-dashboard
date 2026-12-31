@@ -23,6 +23,10 @@ button, input, select { font: inherit; color: inherit; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
 .muted { color: var(--muted); } .small { font-size: 12px; }
 
+/* 異常警告 */
+.alert { background: color-mix(in srgb, var(--c) 14%, var(--card)); border: 1px solid var(--c); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; line-height: 1.6; }
+.alert.error { --c: var(--r); } .alert.warning { --c: var(--y); } .alert.info { --c: var(--line); }
+
 /* ---------- 版面 ---------- */
 .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; background: var(--bg2); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
